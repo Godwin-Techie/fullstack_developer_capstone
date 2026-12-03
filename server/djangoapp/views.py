@@ -1,12 +1,12 @@
 # Uncomment the required imports before adding the code
 
-# from django.shortcuts import render
-# from django.http import HttpResponseRedirect, HttpResponse
-# from django.contrib.auth.models import User
-# from django.shortcuts import get_object_or_404, render, redirect
-# from django.contrib.auth import logout
-# from django.contrib import messages
-# from datetime import datetime
+from django.shortcuts import render
+from django.http import HttpResponseRedirect, HttpResponse
+from django.contrib.auth.models import User
+from django.shortcuts import get_object_or_404, render, redirect
+from django.contrib.auth import logout
+from django.contrib import messages
+from datetime import datetime
 
 from django.http import JsonResponse
 from django.contrib.auth import login, authenticate
@@ -38,14 +38,46 @@ def login_user(request):
         data = {"userName": username, "status": "Authenticated"}
     return JsonResponse(data)
 
-# Create a `logout_request` view to handle sign out request
-# def logout_request(request):
-# ...
+def logout_request(request):
+    logout(request)
+    return JsonResponse({"userName": ""})
 
 # Create a `registration` view to handle sign up request
-# @csrf_exempt
-# def registration(request):
-# ...
+@csrf_exempt
+def registration(request):
+    if request.method != "POST":
+        return JsonResponse({"error": "POST required"}, status=405)
+
+    try:
+        data = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid JSON"}, status=400)
+
+    required_fields = ("userName", "password", "firstName", "lastName", "email")
+    if not isinstance(data, dict) or any(
+        not isinstance(data.get(field), str) or not data[field].strip()
+        for field in required_fields
+    ):
+        return JsonResponse({"error": "All fields are required"}, status=400)
+
+    username = data["userName"].strip()
+
+    if User.objects.filter(username=username).exists():
+        return JsonResponse(
+            {"userName": username, "error": "Already Registered"},
+            status=409,
+        )
+
+    user = User.objects.create_user(
+        username=username,
+        password=data["password"],
+        first_name=data["firstName"].strip(),
+        last_name=data["lastName"].strip(),
+        email=data["email"].strip(),
+    )
+    login(request, user)
+
+    return JsonResponse({"userName": user.username, "status": "Authenticated"})
 
 # # Update the `get_dealerships` view to render the index page with
 # a list of dealerships
